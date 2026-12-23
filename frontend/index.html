@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>VoxDub — Open-Source Voice Dubbing Studio</title>
+  <meta name="description" content="Transcribe, translate, match speaker voices, and dub video or audio into Khmer, English, Spanish, French, Chinese, Japanese, and more using open-source AI." />
+  <meta name="theme-color" content="#111214" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VoxDub" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Studio Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="brand-home-btn" class="brand" type="button" title="VoxDub Home">
+          <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="9" width="3" height="6" rx="1.5" fill="currentColor" opacity="0.55" />
+            <rect x="7" y="5" width="3" height="14" rx="1.5" fill="currentColor" />
+            <rect x="12" y="2.5" width="3" height="19" rx="1.5" fill="#e58f2a" />
+            <rect x="17" y="6.5" width="3" height="11" rx="1.5" fill="currentColor" />
+          </svg>
+          <span class="brand-name">VoxDub</span>
+        </button>
+
+        <nav class="nav-tabs" aria-label="Primary navigation">
+          <button id="nav-new" class="nav-tab active" data-view="new" type="button">New Dub</button>
+          <button id="nav-studio" class="nav-tab" data-view="studio" type="button" disabled>Studio</button>
+          <button id="nav-library" class="nav-tab" data-view="library" type="button">
+            Library <span id="library-count" class="count-chip">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <button id="engines-btn" class="engine-status-btn" type="button" title="Engine Status">
+          <span class="status-dot" id="engine-dot"></span>
+          <span id="engine-label">Engines Ready</span>
+        </button>
+
+        <div id="topbar-export-group" class="topbar-export hidden">
+          <a id="topbar-download-main" class="btn btn-primary btn-sm" href="#" download>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="main-area">
+      <!-- VIEW 1: NEW DUB -->
+      <section id="view-new" class="view active">
+        <div class="new-dub-layout">
+          <!-- Left: Hero & Media Dropzone -->
+          <div class="upload-column">
+            <div class="intro-copy">
+              <h1>Dub any video or audio into a new voice.</h1>
+              <p class="subtitle">
+                Transcribe with Whisper, translate into 15+ languages including <strong>Khmer (ភាសាខ្មែរ)</strong>,
+                match the speaker’s tone, and export synced audio or video — powered by free open-source tools.
+              </p>
+            </div>
+
+            <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload video or audio file">
+              <input id="media-input" type="file" accept="video/*,audio/*,.mp4,.mov,.mkv,.webm,.avi,.mp3,.wav,.m4a,.ogg,.flac" hidden />
+              <div id="dropzone-empty" class="dropzone-inner">
+                <div class="drop-icon" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </div>
+                <p class="drop-title">Drop video or audio here</p>
+                <p class="drop-meta">MP4, MOV, WebM, MKV, MP3, WAV, M4A · Local CPU processing</p>
+                <button id="browse-media-btn" class="btn btn-secondary btn-sm" type="button">Browse files</button>
+              </div>
+
+              <div id="dropzone-selected" class="dropzone-selected hidden">
+                <div class="selected-file-icon" id="selected-file-badge">MP4</div>
+                <div class="selected-file-info">
+                  <p id="selected-file-name" class="selected-file-name"></p>
+                  <p id="selected-file-meta" class="selected-file-meta"></p>
+                </div>
+                <button id="clear-media-btn" class="icon-btn" type="button" title="Remove file" aria-label="Remove file">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="demo-row">
+              <div class="demo-info">
+                <span class="demo-label">No file handy?</span>
+                <span class="demo-desc">Generate a 14-second English studio clip and dub it right now.</span>
+              </div>
+              <button id="try-sample-btn" class="btn btn-ghost" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                Try Sample Demo
+              </button>
+            </div>
+
+            <div class="pipeline-strip" aria-label="Dubbing pipeline steps">
+              <span class="pipe-step"><strong>01</strong> Whisper ASR</span>
+              <span class="pipe-sep">→</span>
+              <span class="pipe-step"><strong>02</strong> Translate</span>
+              <span class="pipe-sep">→</span>
+              <span class="pipe-step"><strong>03</strong> Voice Match</span>
+              <span class="pipe-sep">→</span>
+              <span class="pipe-step"><strong>04</strong> Edge TTS</span>
+              <span class="pipe-sep">→</span>
+              <span class="pipe-step"><strong>05</strong> Duck &amp; Mux</span>
+            </div>
+          </div>
+
+          <!-- Right: Studio Configuration Panel -->
+          <aside class="config-panel">
+            <div class="panel-header">
+              <h2>Dubbing Setup</h2>
+              <span class="panel-tag">v1 Pipeline</span>
+            </div>
+
+            <form id="dub-form" class="config-form">
+              <!-- Language Pair -->
+              <div class="lang-pair-grid">
+                <label class="field">
+                  <span class="field-label">Source Language</span>
+                  <select id="source-lang" class="select">
+                    <option value="auto">Auto-detect</option>
+                  </select>
+                </label>
+
+                <div class="lang-arrow" aria-hidden="true">→</div>
+
+                <label class="field">
+                  <span class="field-label">Target Language</span>
+                  <select id="target-lang" class="select"></select>
+                </label>
+              </div>
+
+              <!-- Voice Mode -->
+              <div class="field">
+                <span class="field-label">Voice Style</span>
+                <div class="segmented" role="radiogroup" aria-label="Voice style">
+                  <button type="button" class="seg-btn active" data-voice-mode="clone" id="mode-clone-btn">
+                    Match Speaker
+                  </button>
+                  <button type="button" class="seg-btn" data-voice-mode="preset" id="mode-preset-btn">
+                    Neural Preset
+                  </button>
+                </div>
+              </div>
+
+              <!-- Voice Cloning Controls -->
+              <div id="clone-options" class="sub-box">
+                <p class="sub-box-note" id="clone-engine-note">
+                  Analyzes the speaker’s pitch (F0) and tone to match the closest neural voice with subtle timbre shaping. Works for <strong>Khmer</strong> and all languages on CPU.
+                </p>
+                <div class="ref-upload-row">
+                  <input id="ref-voice-input" type="file" accept=".wav,.mp3,.m4a,.ogg,.flac" hidden />
+                  <button id="ref-voice-btn" class="btn btn-secondary btn-sm" type="button">
+                    Upload reference sample (optional)
+                  </button>
+                  <span id="ref-voice-name" class="ref-file-name">Auto-extracted from video</span>
+                  <button id="ref-voice-clear" class="icon-btn hidden" type="button" title="Clear sample">×</button>
+                </div>
+                <label id="xtts-toggle-row" class="checkbox-row hidden">
+                  <input id="use-xtts" type="checkbox" />
+                  <span>Use zero-shot neural XTTS-v2 (if supported by target language)</span>
+                </label>
+              </div>
+
+              <!-- Preset Voice Picker -->
+              <div id="preset-options" class="sub-box hidden">
+                <div class="voice-picker-row">
+                  <select id="preset-voice-select" class="select"></select>
+                  <button id="preview-voice-btn" class="btn btn-secondary btn-sm" type="button" title="Preview selected voice">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    Listen
+                  </button>
+                </div>
+                <p id="preset-voice-desc" class="sub-box-note"></p>
+              </div>
+
+              <!-- Audio Mixing -->
+              <div class="field">
+                <div class="field-row">
+                  <span class="field-label">Background Audio</span>
+                  <span id="bg-vol-label" class="mono-value">14%</span>
+                </div>
+                <div class="slider-row">
+                  <input id="bg-volume" type="range" min="0" max="50" step="1" value="14" class="range" />
+                </div>
+                <label class="checkbox-row">
+                  <input id="preserve-bg" type="checkbox" checked />
+                  <span>Keep original music &amp; ambience ducked behind dubbed voice</span>
+                </label>
+              </div>
+
+              <!-- Sync Mode -->
+              <div class="field-grid-2">
+                <label class="field">
+                  <span class="field-label">Timing Sync</span>
+                  <select id="sync-mode" class="select">
+                    <option value="auto" selected>Auto-fit tempo</option>
+                    <option value="natural">Natural speed</option>
+                    <option value="strict">Strict slot match</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Whisper Model</span>
+                  <select id="whisper-model" class="select">
+                    <option value="tiny">Tiny · Fastest</option>
+                    <option value="base" selected>Base · Balanced</option>
+                    <option value="small">Small · Accurate</option>
+                  </select>
+                </label>
+              </div>
+
+              <div id="form-error" class="inline-error hidden" role="alert"></div>
+
+              <button id="start-dub-btn" class="btn btn-primary btn-lg" type="submit" disabled>
+                Start Dubbing
+              </button>
+            </form>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW 2: STUDIO WORKSPACE -->
+      <section id="view-studio" class="view">
+        <div class="studio-layout">
+          <!-- Left Stage: Player + Waveform Timeline -->
+          <div class="studio-stage">
+            <div class="stage-header">
+              <div class="project-meta">
+                <h1 id="studio-title" class="studio-title">Untitled Dub</h1>
+                <div class="meta-line">
+                  <span id="studio-lang-badge" class="lang-badge">EN → KM</span>
+                  <span id="studio-duration" class="mono-dim">00:00.0</span>
+                  <span id="studio-seg-count" class="mono-dim">0 lines</span>
+                </div>
+              </div>
+
+              <div class="ab-switch" role="group" aria-label="Track playback switch">
+                <button id="ab-dubbed" class="ab-btn active" type="button">Dubbed</button>
+                <button id="ab-original" class="ab-btn" type="button">Original</button>
+              </div>
+            </div>
+
+            <!-- Media Preview Container -->
+            <div id="player-frame" class="player-frame">
+              <video id="studio-video" playsinline preload="metadata" class="media-el"></video>
+              <div id="audio-visual-card" class="audio-visual-card hidden">
+                <div class="audio-pulse-ring" aria-hidden="true"></div>
+                <p id="audio-card-label" class="audio-card-label">Audio Track</p>
+                <audio id="studio-audio" preload="metadata"></audio>
+              </div>
+
+              <!-- Live Subtitle Overlay -->
+              <div id="subtitle-overlay" class="subtitle-overlay hidden"></div>
+            </div>
+
+            <!-- Transport Controls -->
+            <div class="transport-bar">
+              <div class="transport-left">
+                <button id="transport-play" class="play-btn" type="button" aria-label="Play or pause">
+                  <svg id="play-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  <svg id="pause-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" class="hidden"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                </button>
+                <div class="timecode-readout">
+                  <span id="tc-current">00:00.00</span>
+                  <span class="tc-sep">/</span>
+                  <span id="tc-total">00:00.00</span>
+                </div>
+              </div>
+
+              <div class="transport-right">
+                <button id="toggle-cc-btn" class="btn btn-ghost btn-sm active-toggle" type="button" title="Toggle subtitles overlay">
+                  CC
+                </button>
+                <button id="ref-play-btn" class="btn btn-ghost btn-sm" type="button" title="Play extracted speaker reference clip">
+                  Speaker Ref
+                </button>
+              </div>
+            </div>
+
+            <!-- Dual-Track Waveform Timeline -->
+            <div class="timeline-card">
+              <div class="timeline-labels">
+                <span class="tl-label"><i class="tl-dot orig"></i> Original</span>
+                <span class="tl-label"><i class="tl-dot dub"></i> Dubbed</span>
+                <span class="tl-hint">Click timeline to scrub</span>
+              </div>
+              <div id="timeline-wrap" class="timeline-wrap">
+                <canvas id="timeline-canvas" width="900" height="112"></canvas>
+                <div id="timeline-playhead" class="timeline-playhead"></div>
+              </div>
+            </div>
+
+            <!-- Voice Profile & Quick Mix Bar -->
+            <div class="profile-strip">
+              <div class="profile-info">
+                <span class="profile-title">Voice Profile</span>
+                <p id="studio-voice-summary" class="profile-summary">—</p>
+              </div>
+
+              <div class="quick-mix">
+                <label class="quick-slider">
+                  <span>BG <strong id="studio-bg-val">14%</strong></span>
+                  <input id="studio-bg-slider" type="range" min="0" max="50" step="1" value="14" class="range range-sm" />
+                </label>
+                <button id="rerender-btn" class="btn btn-secondary btn-sm" type="button">
+                  Re-mix &amp; Export
+                </button>
+              </div>
+            </div>
+
+            <!-- Export Strip -->
+            <div class="export-strip">
+              <a id="dl-dubbed-media" class="btn btn-primary btn-sm" href="#" download>Download Dubbed Video</a>
+              <a id="dl-dubbed-audio" class="btn btn-secondary btn-sm" href="#" download>WAV Audio</a>
+              <a id="dl-dubbed-srt" class="btn btn-ghost btn-sm" href="#" download>Dubbed .SRT</a>
+              <a id="dl-source-srt" class="btn btn-ghost btn-sm" href="#" download>Source .SRT</a>
+            </div>
+          </div>
+
+          <!-- Right Panel: Editable Segment Script -->
+          <aside class="segments-panel">
+            <div class="segments-header">
+              <div>
+                <h2>Script &amp; Timing</h2>
+                <p class="segments-sub">Edit any line and re-dub instantly without rerunning Whisper.</p>
+              </div>
+              <button id="studio-back-btn" class="btn btn-ghost btn-sm" type="button">+ New Dub</button>
+            </div>
+            <div id="segments-list" class="segments-list"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW 3: LIBRARY -->
+      <section id="view-library" class="view">
+        <div class="library-container">
+          <div class="library-header">
+            <div>
+              <h1>Project Library</h1>
+              <p class="subtitle">Reopen previous dubbing projects, tweak lines, or download exports.</p>
+            </div>
+            <button id="library-new-btn" class="btn btn-primary btn-sm" type="button">+ New Dub</button>
+          </div>
+          <div id="library-grid" class="library-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Progress Modal -->
+    <div id="progress-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="progress-title">
+      <div class="modal-card progress-card">
+        <div class="progress-head">
+          <div class="vu-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div>
+            <h2 id="progress-title">Dubbing in progress…</h2>
+            <p id="progress-message" class="progress-msg">Preparing pipeline…</p>
+          </div>
+          <span id="progress-pct" class="mono-pct">0%</span>
+        </div>
+
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+
+        <ul id="stage-list" class="stage-list">
+          <li data-stage="extracting">Extract audio</li>
+          <li data-stage="transcribing">Whisper transcribe</li>
+          <li data-stage="translating">Translate script</li>
+          <li data-stage="profiling_voice">Voice profile</li>
+          <li data-stage="synthesizing">Synthesize voice</li>
+          <li data-stage="muxing">Mix &amp; mux</li>
+        </ul>
+
+        <div id="progress-error-box" class="inline-error hidden"></div>
+        <div id="progress-actions" class="modal-actions hidden">
+          <button id="progress-close-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Engines Status Modal -->
+    <div id="engines-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="engines-title">
+      <div class="modal-card">
+        <div class="modal-title-row">
+          <h2 id="engines-title">Open-Source Dubbing Engines</h2>
+          <button id="close-engines-btn" class="icon-btn" type="button" aria-label="Close">×</button>
+        </div>
+        <div id="engines-list" class="engines-list"></div>
+        <div class="xtts-note">
+          <p class="xtts-note-title">Want zero-shot neural GPU voice cloning (XTTS-v2)?</p>
+          <p class="xtts-note-text">
+            VoxDub automatically uses <strong>Acoustic Voice Matching</strong> on CPU so it works immediately for all languages including Khmer.
+            When running locally with a GPU, install Coqui XTTS-v2 and VoxDub will unlock it automatically:
+          </p>
+          <pre class="code-box">pip install TTS</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Hidden utility audio element for voice previews / segment playback -->
+    <audio id="helper-audio" preload="none"></audio>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

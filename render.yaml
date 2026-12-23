@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: voxdub-studio
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/config
+    envVars:
+      - key: PORT
+        value: "10000"
