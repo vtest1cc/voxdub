@@ -202,24 +202,75 @@ def transcribe_audio(
                 "audio_ready": False,
             })
 
-    detected = info.language or (lang_arg or "en")
-    prob = round(float(getattr(info, "language_probability", 1.0) or 1.0), 3)
-    return detected, prob, segments
-
-
-def _gtx_translate(text: str, src_code: str, tgt_code: str) -> str:
-    """Fast free translation via translate.googleapis.com gtx endpoint (supports Khmer)."""
+    def _gtx_translate(text: str, src_code: str, tgt_code: str) -> str:
+    """Multi-endpoint translator via POST/GET + MyMemory fallback (supports Khmer on Render)."""
+    import time
     import urllib.parse
     import urllib.request
 
-    params = urllib.parse.urlencode({
-        "client": "gtx",
-        "sl": src_code,
-        "tl": tgt_code,
-        "dt": "t",
-        "q": text,
-    })
-    url = f"https://translate.googleapis.com/translate_a/single?{params}"
+    def _gtx_translate(text: str, src_code: str, tgt_code: str) -> str:
+    """Multi-endpoint translator via POST + MyMemory fallback (supports Khmer on Render)."""
+    import time
+    import urllib.parse
+    import urllib.request
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+    }
+    endpoints = (
+        ("googleapis.com", "/translate_a/single", "gtx"),
+        ("google.com", "/translate_a/t", "dict-chrome-ex"),
+    )
+    for host, path, client in endpoints:
+        for attempt in range(2):
+            try:
+                q = urllib.parse.urlencode({"client": client, "sl": src_code, "tl": tgt_code, "dt": "t"})
+                body = urllib.parse.urlencode({"q": text}).encode("utf-8")
+                req = urllib.request.Request(f"https://{host}{path}?{q}", data=body, headers=headers, method="POST")
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(data, list) and data and isinstance(data[0], list):
+                    out = "".join(c[0] for c in data[0] if isinstance(c, list) and c and isinstance(c[0], str)).strip()
+                    if out:
+                        return out
+                if isinstance(data, list) and data and isinstance(data[0], str):
+                    return data[0].strip()
+            except Exception:
+                time.sleep(0.6 * (attempt + 1))
+
+    pair_src = "en" if src_code == "auto" else src_code
+    mm_q = urllib.parse.urlencode({"q": text[:480], "langpair": f"{pair_src}|{tgt_code}"})
+    mm_req = urllib.request.Request(
+        f"https://translated.net?{mm_q}",
+        headers={"User-Agent": headers["User-Agent"]},
+    )
+    with urllib.request.urlopen(mm_req, timeout=15) as resp:
+        mm_data = json.loads(resp.read().decode("utf-8"))
+    translated = (mm_data.get("responseData", {}).get("translatedText") or "").strip()
+    if translated and "MYMEMORY WARNING" not in translated.upper():
+        return translated
+    return ""
+
+                    out = "".join(c[0] for c in data[0] if isinstance(c, list) and c and isinstance(c[0], str)).strip()
+                    if out:
+                        return out
+                if isinstance(data, list) and data and isinstance(data[0], str):
+                    return data[0].strip()
+            except Exception:
+                time.sleep(0.6 * (attempt + 1))
+
+    # Fallback: MyMemory API (free, supports Khmer 'km')
+    pair_src = "en" if src_code == "auto" else src_code
+    mm_q = urllib.parse.urlencode({"q": text[:480], "langpair": f"{pair_src}|{tgt_code}"})
+    mm_req = urllib.request.Request(f"https://translated.net?{mm_q}", headers={"User-Agent": headers["User-Agent"]})
+    with urllib.request.urlopen(mm_req, timeout=15) as resp:
+        mm_data = json.loads(resp.read().decode("utf-8"))
+    translated = (mm_data.get("responseData", {}).get("translatedText") or "").strip()
+    if translated and "MYMEMORY WARNING" not in translated.upper():
+        return translated
+    return ""
+
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
